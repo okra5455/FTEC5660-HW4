@@ -15,31 +15,21 @@ python3 ablation.py --data-folder public_test
 ### Pipeline
 
 ```mermaid
-flowchart LR
-    A[HTML corpus] --> B[Table parser<br/>grid, headers, caption]
-    A --> C[Structural metadata<br/>title, h1, cover, sections]
-    B --> D[Table-cell chunks<br/>row + column + value]
-    C --> E[Narrative chunks<br/>cover, paragraphs, list items]
-    D --> F[Corpus registry<br/>companies, brokers,<br/>year coverage]
+flowchart TD
+    A[HTML corpus] --> B[Table parser]
+    A --> C[Metadata parser]
+    B --> D[Table-cell chunks]
+    C --> E[Narrative chunks]
+    D --> F[Corpus registry]
     E --> F
-    F --> G[BM25Plus index<br/>chunks + table groups]
-    Q[Question] --> P[LLM query analysis<br/>companies, year, doc type,<br/>asked fact, paraphrases]
-    P --> H[Deterministic filters<br/>unknown company,<br/>year coverage]
-    G --> I[Multi-query BM25<br/>+ table-group candidates]
+    F --> G[BM25 index + table groups]
+    Q[Question] --> P[LLM query analysis]
+    P --> H[Company/year filters]
+    G --> I[Candidate chunks]
     H --> I
-    I --> J[LLM verifier/reranker<br/>per company, exact vs rounded]
-    J --> K[Answerability decision<br/>and at most 5 chunks]
+    I --> J[LLM verifier/reranker]
+    J --> K[Top chunks or abstain]
     K --> L[Fixed generator]
-    L --> M[Answer or NOT_FOUND]
-```
-
-```text
-HTML ──► table grid ──► cell chunks ─┐
-   └───► narrative chunks ───────────┼──► registry + BM25 index + table groups
-Question ──► LLM analysis ──► explicit filters ──► multi-query BM25 ──► LLM verifier ──► chunks
-                                                                                     │
-                                                                                     ▼
-                                                                              fixed generator
 ```
 
 HTML documents are parsed structurally: tables become a grid so every value keeps its row label,
@@ -63,14 +53,18 @@ require it — was chosen to generalize beyond the public question wording.
 `ablation.py` builds each configuration in memory. B0 is the handout baseline; each later row
 changes one component.
 
-| Variant | Chunking | Retrieval | Parse | Recall@5 | Kept | Rejected | Task-3 | Answer acc. |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| B0 naive | `RecursiveCharacterTextSplitter` on `get_text()` | BM25 top-5 (lower-cased whitespace tokens), no parsing, never `[]` | – | 39.1% | 100.0% | 0.0% | 0.0% | 48.3% |
-| V1 + `table_to_text` | table-aware cell/paragraph chunks | BM25 top-5, no metadata, never `[]` | – | 8.7% | 100.0% | 0.0% | 0.0% | 30.0% |
-| V2 + LLM parse/metadata | table-aware chunks | LLM parse + company/doc-type filter + BM25 top-5, never `[]` | 100.0% | 97.8% | 100.0% | 35.7% | 35.7% | 100.0% |
-| V3 + multi-query/table groups | table-aware chunks | parse + paraphrases + table-group candidates + balanced top-5, never `[]` | 100.0% | 78.3% | 100.0% | 35.7% | 35.7% | 95.0% |
-| V4 + LLM rerank | table-aware chunks | V3 + LLM verifier/rerank; ignores `answerable=false` | 100.0% | 100.0% | 100.0% | 35.7% | 35.7% | 100.0% |
-| V5 full | table-aware chunks | V4 + LLM answerability/abstention | 100.0% | 100.0% | 100.0% | **100.0%** | **100.0%** | **100.0%** |
+| Variant | Parse | Recall@5 | Kept | Rejected | Task-3 | Answer acc. |
+|---|---:|---:|---:|---:|---:|---:|
+| B0 naive | – | 39.1% | 100.0% | 0.0% | 0.0% | 48.3% |
+| V1 + table chunks | – | 8.7% | 100.0% | 0.0% | 0.0% | 30.0% |
+| V2 + metadata | 100.0% | 97.8% | 100.0% | 35.7% | 35.7% | 100.0% |
+| V3 + paraphrases/table groups | 100.0% | 78.3% | 100.0% | 35.7% | 35.7% | 95.0% |
+| V4 + LLM rerank | 100.0% | 100.0% | 100.0% | 35.7% | 35.7% | 100.0% |
+| V5 full | 100.0% | 100.0% | 100.0% | **100.0%** | **100.0%** | **100.0%** |
+
+B0 is `get_text()` + `RecursiveCharacterTextSplitter` with BM25 top-5, no parsing and never `[]`.
+Each later row adds one component: table-aware chunks, LLM parsing + company/doc-type filtering,
+paraphrase/table-group candidates, LLM reranking, and LLM answerability.
 
 - **B0 → V1:** table-aware chunks alone reduce recall to 8.7%. Short cells are precise, but without
   company/document filtering BM25 often returns a cell from the wrong company or table.
@@ -100,9 +94,12 @@ without metadata are frequently retrieved from the wrong company or table, givin
 and 30% accuracy.
 
 Several risks remain:
+
 - LLM output can vary slightly between runs.
 - Retrieval may miss unusual table layouts or metrics whose wording does not overlap the question.
 - Private documents may use a different ticker format.
 - A single-company question may require more facts than fit in five chunks.
 - Unusual merged table columns may produce imperfect labels.
-The main mitigations are deterministic company/year filters, table-group expansion, a preference for exact table values, and a best-candidate fallback.
+
+The main mitigations are deterministic company/year filters, table-group expansion, a preference for
+exact table values, and a best-candidate fallback.
