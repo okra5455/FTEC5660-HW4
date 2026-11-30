@@ -62,9 +62,21 @@ changes one component.
 | V4 + LLM rerank | 100.0% | 100.0% | 100.0% | 35.7% | 35.7% | 100.0% |
 | V5 full | 100.0% | 100.0% | 100.0% | **100.0%** | **100.0%** | **100.0%** |
 
-B0 is `get_text()` + `RecursiveCharacterTextSplitter` with BM25 top-5, no parsing and never `[]`.
-Each later row adds one component: table-aware chunks, LLM parsing + company/doc-type filtering,
-paraphrase/table-group candidates, LLM reranking, and LLM answerability.
+Variant definitions:
+
+- **B0** — `get_text()` + `RecursiveCharacterTextSplitter`; BM25 top-5 over the whole corpus;
+  no query parsing; never returns `[]`.
+- **V1** — B0 + `table_to_text`; one chunk per table cell plus narrative chunks; no metadata
+  filtering.
+- **V2** — V1 + LLM query parsing and company/document-type metadata filtering; still BM25 top-5
+  and never returns `[]`.
+- **V3** — V2 + LLM paraphrase queries and table-group candidate expansion; balanced top-5; still
+  never returns `[]`.
+- **V4** — V3 + LLM verifier/reranker; uses the verifier's selected IDs but ignores
+  `answerable=false`.
+- **V5** — V4 + LLM answerability/abstention; this is the full submitted pipeline.
+
+Ablation analysis:
 
 - **B0 → V1:** table-aware chunks alone reduce recall to 8.7%. Short cells are precise, but without
   company/document filtering BM25 often returns a cell from the wrong company or table.
