@@ -78,18 +78,32 @@ Variant definitions:
 
 Ablation analysis:
 
-- **B0 → V1:** table-aware chunks alone reduce recall to 8.7%. Short cells are precise, but without
-  company/document filtering BM25 often returns a cell from the wrong company or table.
-- **V1 → V2:** LLM parsing plus metadata filtering is the largest gain: recall 8.7% → 97.8% and
-  accuracy 30% → 100%. Similar company names and overlapping year columns make this filtering
-  necessary.
-- **V2 → V3:** paraphrases and table-group candidates without a verifier reduce recall to 78.3% and
-  accuracy to 95.0%. Extra lexical matches such as “Sales and marketing” can outrank the requested
-  total, and a fixed top-5 cannot resolve the ambiguity.
-- **V3 → V4:** the LLM reranker restores recall and accuracy to 100%. It selects exact table values
-  over rounded narrative and keeps one passage per company in comparisons.
-- **V4 → V5:** LLM answerability raises rejected from 35.7% to 100% while kept remains 100%, which is
-  the Task 3 gain. Without it, undisclosed facts still receive passages.
+**B0 → V1: add table-aware chunks.**
+Recall falls from 39.1% to 8.7%. Cell chunks are precise once the right table is found, but without
+company/document filtering BM25 often returns a cell from another company or another table. Table
+chunking improves precision, not retrieval scope.
+
+**V1 → V2: add LLM parsing and metadata filtering.**
+This is the largest gain: recall rises from 8.7% to 97.8% and answer accuracy from 30% to 100%.
+Company and document-type filtering removes the wrong-company and wrong-document passages that
+dominate the unfiltered BM25 ranking.
+
+**V2 → V3: add paraphrases and table-group candidates.**
+Recall falls from 97.8% to 78.3% and accuracy from 100% to 95.0%. V3 enlarges the candidate pool but
+adds no semantic selector. Expanded lexical queries promote generic matches — for example, “Sales
+and marketing” can outrank the revenue row in a sales question — and table groups add many plausible
+rows. The final top-5 is still chosen lexically, so high-scoring wrong rows can displace the
+requested total.
+
+**V3 → V4: add the LLM verifier/reranker.**
+Recall and accuracy return to 100%. Given the same candidate pool, the verifier selects the passage
+that actually states the requested fact, prefers exact table values over rounded narrative, and
+keeps one passage per company in comparisons.
+
+**V4 → V5: add LLM answerability/abstention.**
+Rejected rises from 35.7% to 100% while kept remains 100%. The verifier can now return
+`answerable=false` when no candidate states the asked fact, which removes the remaining
+unanswerable questions and earns the Task 3 gain.
 
 ### Error analysis
 
