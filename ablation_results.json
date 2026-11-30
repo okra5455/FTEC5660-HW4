@@ -1,0 +1,68 @@
+[
+  {
+    "variant": "B0 naive",
+    "chunking": "RecursiveCharacterTextSplitter on get_text()",
+    "retrieval": "BM25 top-5 (lower-cased whitespace tokens), no query parsing, never []",
+    "recall": 0.391304347826087,
+    "kept": 1.0,
+    "rejected": 0.0,
+    "task3": 0.0,
+    "accuracy": 0.48333333333333334,
+    "parse": null
+  },
+  {
+    "variant": "V1 + table_to_text",
+    "chunking": "table-aware cell/paragraph chunks",
+    "retrieval": "BM25 top-5, no metadata, never []",
+    "recall": 0.08695652173913043,
+    "kept": 1.0,
+    "rejected": 0.0,
+    "task3": 0.0,
+    "accuracy": 0.3,
+    "parse": null
+  },
+  {
+    "variant": "V2 + LLM parse/metadata",
+    "chunking": "table-aware chunks",
+    "retrieval": "LLM parse + company/doc-type filter + BM25 top-5, never []",
+    "recall": 0.9782608695652174,
+    "kept": 1.0,
+    "rejected": 0.35714285714285715,
+    "task3": 0.3571428571428572,
+    "accuracy": 1.0,
+    "parse": 1.0
+  },
+  {
+    "variant": "V3 + multi-query/table groups",
+    "chunking": "table-aware chunks",
+    "retrieval": "LLM parse + rewrites + table-group candidates + balanced top-5, never []",
+    "recall": 0.782608695652174,
+    "kept": 1.0,
+    "rejected": 0.35714285714285715,
+    "task3": 0.3571428571428572,
+    "accuracy": 0.95,
+    "parse": 1.0
+  },
+  {
+    "variant": "V4 + LLM rerank",
+    "chunking": "table-aware chunks",
+    "retrieval": "V3 + LLM verifier/rerank; ignores answerable=false",
+    "recall": 1.0,
+    "kept": 1.0,
+    "rejected": 0.35714285714285715,
+    "task3": 0.3571428571428572,
+    "accuracy": 1.0,
+    "parse": 1.0
+  },
+  {
+    "variant": "V5 full",
+    "chunking": "table-aware chunks",
+    "retrieval": "V4 + LLM answerability/abstention",
+    "recall": 1.0,
+    "kept": 1.0,
+    "rejected": 1.0,
+    "task3": 1.0,
+    "accuracy": 1.0,
+    "parse": 1.0
+  }
+]
